@@ -1,1 +1,3 @@
 #nullable enable
+PinataLabs.Typography.Unicode.BidiParagraph.IsRemovedByX9(int index) -> bool
+static PinataLabs.Typography.Unicode.BidiParagraph.GetTextDirection(System.ReadOnlySpan<char> text) -> PinataLabs.Typography.Unicode.BidiParagraphDirection
