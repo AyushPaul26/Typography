@@ -31,6 +31,8 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
 ### Added
 
 - **`GlyphNameEncodings`, the PDF standard encodings in `PinataLabs.Typography.Unicode`.** `GetGlyphName(encoding,
