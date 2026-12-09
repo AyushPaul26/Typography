@@ -510,7 +510,7 @@ internal sealed class IndicShaper : DefaultShaper
                 IndicShapingEngineInfo? info = substitutionCollection[i].IndicShapingEngineInfo;
                 if (info != null)
                 {
-                    if ((info.Category & (JoinerFlags | Categories.N | Categories.RS | Categories.CM | (HalantOrCoengFlags & info.Category))) != 0)
+                    if ((info.Category & (JoinerFlags | Categories.N | Categories.RS | Categories.CM | Categories.H)) != 0)
                     {
                         info.Position = lastPosition;
                         if (info.Category == Categories.H && info.Position == Positions.Pre_M)
@@ -899,7 +899,7 @@ internal sealed class IndicShaper : DefaultShaper
         => data.IndicShapingEngineInfo != null && (data.IndicShapingEngineInfo.Category & JoinerFlags) != 0;
 
     private static bool IsHalantOrCoeng(GlyphShapingData data)
-        => data.IndicShapingEngineInfo != null && (data.IndicShapingEngineInfo.Category & HalantOrCoengFlags) != 0;
+        => data.IndicShapingEngineInfo != null && (data.IndicShapingEngineInfo.Category & Categories.H) != 0;
 
     private static int NextSyllable(IGlyphShapingCollection collection, int index, int count)
     {
@@ -1032,7 +1032,7 @@ internal sealed class IndicShaper : DefaultShaper
 
             if (basePosition < end)
             {
-                while (start < basePosition && (substitutionCollection[basePosition].IndicShapingEngineInfo?.Category & (Categories.N | HalantOrCoengFlags)) != 0)
+                while (start < basePosition && (substitutionCollection[basePosition].IndicShapingEngineInfo?.Category & (Categories.N | Categories.H)) != 0)
                 {
                     basePosition--;
                 }
@@ -1060,7 +1060,7 @@ internal sealed class IndicShaper : DefaultShaper
                 {
                     while (true)
                     {
-                        while (newPos > start && (substitutionCollection[newPos].IndicShapingEngineInfo?.Category & (MatraFlags | HalantOrCoengFlags)) == 0)
+                        while (newPos > start && (substitutionCollection[newPos].IndicShapingEngineInfo?.Category & (MatraFlags | Categories.H)) == 0)
                         {
                             newPos--;
                         }
@@ -1306,7 +1306,7 @@ internal sealed class IndicShaper : DefaultShaper
                             // We want to position matra after them.
                             if (this.ScriptClass is not ScriptClass.Malayalam and not ScriptClass.Tamil)
                             {
-                                while (newPos > start && (substitutionCollection[newPos - 1].IndicShapingEngineInfo?.Category & (MatraFlags | HalantOrCoengFlags)) == 0)
+                                while (newPos > start && (substitutionCollection[newPos - 1].IndicShapingEngineInfo?.Category & (MatraFlags | Categories.H)) == 0)
                                 {
                                     newPos--;
                                 }
