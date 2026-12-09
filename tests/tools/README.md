@@ -972,8 +972,10 @@ cluster in a buffer of the first font that has each of its characters. The font 
 case and lacks another: the heart of heart, U+FE0F, ZWJ and fire, the ka and virama of a Devanagari conjunct with ZWJ,
 and the acute after a base. The first fallback font has them all, with a ZWJ ligature, a half form and a mark-to-base
 lookup that apply only in one buffer. As a control, the script also shapes grapheme clusters that the font of the text
-has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. The
-reference holds the number of grapheme clusters of each text, the glyph ID and the place of each glyph, and the fonts.
+has whole. `FontFallbackClusterLigature.ttf` ligates a and b past marks and lacks the acute, for issue #225. For issue
+#228, one vertical mixed row has `VerticalMarks.ttf` keep the circumflex on U+30FC, which `NotoSansKR-Regular.otf`
+draws upright. The reference holds the number of grapheme clusters of each text, the glyph ID and the place of each
+glyph, the fonts, and the direction.
 
 `FontFallbackClusterTests` checks that the layout gives the same glyphs in the same places, except where the layout
 keeps a ligature of the font of the text that a caller of HarfBuzz breaks. `FontFallbackTests` uses
@@ -1320,6 +1322,16 @@ the boxes of the glyphs (`hb-ot-shape-fallback`). In vertical text it mixes two 
 off the edge of the column and about 960 units above its base. The layout keeps each mark at its own vertical origin.
 `VerticalMarksTests` checks that the horizontal rows match HarfBuzz and records what the layout gives for the vertical
 rows, a deliberate difference from HarfBuzz 15.0.0. The vertical rows of the reference stay as HarfBuzz gives them.
+
+For issue #227, the script also builds three more fonts and writes a reference for each:
+
+- `VerticalMarksWithoutVmtx.ttf` and `VerticalMarksCffWithoutVmtx.otf` have the same glyphs and no `vhea` or `vmtx`
+  table. HarfBuzz then centres the box of each glyph between the ascender and the descender.
+- `VerticalMarksCff2.otf` is a CFF2 variable font with the axis `wght`. It has a regular master and a bold master. The
+  `VORG` origins and the advance heights of the two masters are different, so its `VVAR` table has a vertical origin
+  map. Each row of its reference ends with the `wght` value that HarfBuzz shaped it at: 100, 500 or 900.
+
+`VerticalMarksTests` checks that the layout gives the rows of these fonts.
 
 To write the fonts and the files again, install fontTools 4.68 or later and uharfbuzz 0.57.0 or later, and run this
 from the repository root:

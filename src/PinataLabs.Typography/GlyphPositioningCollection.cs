@@ -234,7 +234,7 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
 
         this.glyphs.Clear();
         this.glyphs.AddRange(updated);
-        this.TakeRunOrientations(replacements);
+        this.TakeRunOrientations();
         return !this.glyphs.Exists(IsUnresolved);
     }
 
@@ -461,23 +461,17 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         return replacements;
     }
 
-    // The orientation of a Tr glyph depends on whether its font has a vert form, so a mark that a fallback font draws can
-    // have another orientation than its base. A caller of HarfBuzz takes one orientation for each grapheme cluster, so
-    // each new glyph takes that of the first glyph of its grapheme cluster here.
-    private void TakeRunOrientations(Dictionary<int, GlyphPositioningData[]> replacements)
+    // The orientation of a Tr glyph depends on whether its font has a vert form, so a glyph that a fallback font draws can
+    // have another orientation than the rest of its grapheme cluster. A caller of HarfBuzz takes one orientation for each
+    // grapheme cluster, so each glyph takes that of the first glyph of its grapheme cluster here, a kept mark too when a
+    // fallback font replaced its base.
+    private void TakeRunOrientations()
     {
         Dictionary<int, bool> uprightRuns = [];
         foreach (GlyphPositioningData glyph in this.glyphs)
         {
             uprightRuns.TryAdd(glyph.Data.Grapheme, glyph.Data.IsInUprightRun);
-        }
-
-        foreach (GlyphPositioningData[] replacement in replacements.Values)
-        {
-            foreach (GlyphPositioningData glyph in replacement)
-            {
-                glyph.Data.IsInUprightRun = uprightRuns[glyph.Data.Grapheme];
-            }
+            glyph.Data.IsInUprightRun = uprightRuns[glyph.Data.Grapheme];
         }
     }
 
@@ -787,7 +781,6 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
         // The glyph takes the change only when a metric of it does, so an update that moves none leaves it for the next.
         (int X, int Y)? change = null;
         ushort glyphId = data.GlyphId;
-        LayoutMode layoutMode = this.TextOptions.LayoutMode;
         foreach (GlyphMetrics m in this.glyphs[index].Metrics)
         {
             if (m.GlyphId == glyphId && fontMetrics == m.FontMetrics)
@@ -799,10 +792,10 @@ internal sealed class GlyphPositioningCollection : IGlyphShapingCollection
                 }
 
                 // As in HarfBuzz, positioning changes the advance along the line only. Across the line the glyph keeps
-                // the advance of the font, which the bounds do not hold.
+                // the advance of the font, which the bounds do not hold. A mark has the orientation of its base.
                 if (isDirtyWH)
                 {
-                    if (AdvancedTypographicUtils.IsVerticalGlyph(m.CodePoint, layoutMode, data.HasVerticalForm))
+                    if (data.IsInUprightRun)
                     {
                         m.SetAdvanceHeight(data.Bounds.Height);
                     }
