@@ -5,6 +5,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -23,9 +24,16 @@ internal sealed class UnicodeTrie
     private readonly int highStart;
     private readonly uint errorValue;
 
-    public UnicodeTrie(ReadOnlySpan<byte> rawData)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UnicodeTrie"/> class.
+    /// </summary>
+    /// <param name="deflatedData">The output of <see cref="Save(Stream)"/>, compressed with deflate.</param>
+    public UnicodeTrie(ReadOnlySpan<byte> deflatedData)
     {
-        UnicodeTrieHeader header = MemoryMarshal.Read<UnicodeTrieHeader>(rawData);
+        using DeflateStream deflate = new(new MemoryStream(deflatedData.ToArray(), writable: false), CompressionMode.Decompress);
+
+        UnicodeTrieHeader header = default;
+        ReadExactly(deflate, MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref header, 1)));
 
         if (!BitConverter.IsLittleEndian)
         {
@@ -34,9 +42,8 @@ internal sealed class UnicodeTrie
             header.DataLength = BinaryPrimitives.ReverseEndianness(header.DataLength);
         }
 
-        int length = header.DataLength;
-        uint[] data = new uint[length / sizeof(uint)];
-        rawData.Slice(rawData.Length - length).CopyTo(MemoryMarshal.AsBytes(data.AsSpan()));
+        uint[] data = new uint[header.DataLength / sizeof(uint)];
+        ReadExactly(deflate, MemoryMarshal.AsBytes(data.AsSpan()));
 
         if (!BitConverter.IsLittleEndian)
         {
@@ -163,6 +170,20 @@ internal sealed class UnicodeTrie
             {
                 bw.Write(this.data[i]);
             }
+        }
+    }
+
+    private static void ReadExactly(Stream stream, Span<byte> buffer)
+    {
+        while (buffer.Length > 0)
+        {
+            int read = stream.Read(buffer);
+            if (read == 0)
+            {
+                throw new EndOfStreamException();
+            }
+
+            buffer = buffer.Slice(read);
         }
     }
 
