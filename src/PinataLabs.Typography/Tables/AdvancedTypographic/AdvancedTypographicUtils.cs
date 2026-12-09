@@ -28,6 +28,31 @@ internal static class AdvancedTypographicUtils
     private const int MaxShapingCharsLength = 0x3FFFFFFF; // Half int max.
 
     /// <summary>
+    /// Gets the direction that HarfBuzz gives a horizontal run of the script (<c>hb_script_get_horizontal_direction</c>).
+    /// </summary>
+    /// <param name="script">The script.</param>
+    /// <returns>
+    /// The direction, or <see langword="null"/> for Old Hungarian, Old Italic, Runic and Tifinagh, whose direction HarfBuzz
+    /// leaves open, and for Common, Inherited and Unknown, which have none of their own.
+    /// </returns>
+    public static TextDirection? GetHorizontalDirection(ScriptClass script)
+        => script switch
+        {
+            ScriptClass.Common or ScriptClass.Inherited or ScriptClass.Unknown
+                or ScriptClass.OldHungarian or ScriptClass.OldItalic or ScriptClass.Runic or ScriptClass.Tifinagh => null,
+            ScriptClass.Adlam or ScriptClass.Arabic or ScriptClass.Avestan or ScriptClass.Chorasmian or ScriptClass.Cypriot
+                or ScriptClass.Elymaic or ScriptClass.Garay or ScriptClass.HanifiRohingya or ScriptClass.Hatran or ScriptClass.Hebrew
+                or ScriptClass.ImperialAramaic or ScriptClass.InscriptionalPahlavi or ScriptClass.InscriptionalParthian
+                or ScriptClass.Kharoshthi or ScriptClass.Lydian or ScriptClass.Mandaic or ScriptClass.Manichaean
+                or ScriptClass.MendeKikakui or ScriptClass.MeroiticCursive or ScriptClass.MeroiticHieroglyphs or ScriptClass.Nabataean
+                or ScriptClass.Nko or ScriptClass.OldNorthArabian or ScriptClass.OldSogdian or ScriptClass.OldSouthArabian
+                or ScriptClass.OldTurkic or ScriptClass.OldUyghur or ScriptClass.Palmyrene or ScriptClass.Phoenician
+                or ScriptClass.PsalterPahlavi or ScriptClass.Samaritan or ScriptClass.Sidetic or ScriptClass.Sogdian
+                or ScriptClass.Syriac or ScriptClass.Thaana or ScriptClass.Yezidi => TextDirection.RightToLeft,
+            _ => TextDirection.LeftToRight,
+        };
+
+    /// <summary>
     /// Gets a value indicating whether the glyph represented by the codepoint should be interpreted vertically.
     /// </summary>
     /// <param name="codePoint">The codepoint represented by the glyph.</param>
@@ -76,7 +101,11 @@ internal static class AdvancedTypographicUtils
     /// <param name="collection">The glyphs.</param>
     /// <param name="positions">The index of each input glyph, the first at 0, with room for <see cref="MaxContextLength"/>.</param>
     /// <param name="count">The number of input glyphs.</param>
-    public static void ApplyLookupList(
+    /// <returns>
+    /// The index of the glyph after the input, moved by the glyphs that the nested lookups added or removed. As in HarfBuzz,
+    /// the lookup of the rule goes on there.
+    /// </returns>
+    public static int ApplyLookupList(
         FontMetrics fontMetrics,
         GSubTable table,
         LookupFeatures features,
@@ -107,7 +136,7 @@ internal static class AdvancedTypographicUtils
             int length = collection.Count;
             if (!lookup.IsReverse)
             {
-                lookup.TrySubstitution(fontMetrics, table, collection, features, position, collection.RunEnd - position);
+                lookup.TrySubstitution(fontMetrics, table, collection, features, position, collection.RunEnd - position, out _);
             }
 
             collection.NestingLevel--;
@@ -153,6 +182,8 @@ internal static class AdvancedTypographicUtils
                 positions[next] += delta;
             }
         }
+
+        return end;
     }
 
     /// <summary>
@@ -168,7 +199,8 @@ internal static class AdvancedTypographicUtils
     /// <param name="collection">The glyphs.</param>
     /// <param name="positions">The index of each input glyph, the first at 0.</param>
     /// <param name="count">The number of input glyphs.</param>
-    public static void ApplyLookupList(
+    /// <returns>The index of the glyph after the input. As in HarfBuzz, the lookup of the rule goes on there.</returns>
+    public static int ApplyLookupList(
         FontMetrics fontMetrics,
         GPosTable table,
         LookupFeatures features,
@@ -191,9 +223,11 @@ internal static class AdvancedTypographicUtils
 
             int position = positions[lookupRecord.SequenceIndex];
             LookupTable lookup = table.LookupList.LookupTables[lookupRecord.LookupListIndex];
-            lookup.TryUpdatePosition(fontMetrics, table, collection, features, position, collection.RunEnd - position);
+            lookup.TryUpdatePosition(fontMetrics, table, collection, features, position, collection.RunEnd - position, out _);
             collection.NestingLevel--;
         }
+
+        return positions[count - 1] + 1;
     }
 
     // As HarfBuzz does in recurse: a nested lookup past the nesting limit puts the run in error, and no lookup applies

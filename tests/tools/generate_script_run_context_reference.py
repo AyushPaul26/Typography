@@ -10,7 +10,7 @@ Usage (from the repository root, fontTools 4.68 or later and uharfbuzz):
 
 A caller of HarfBuzz itemizes text by script and shapes each run in a buffer of its own, with the text around it as
 context. A lookup then matches and attaches only glyphs of the run it shapes. The script itemizes each text as the
-library does: a character of the scripts Common, Inherited or Unknown joins the run before it, or the run after it at
+library does, with `script_runs` of `harfbuzz_reference.py`: a character of the scripts Common, Inherited or Unknown joins the run before it, or the run after it at
 the start of the text. Each case of the font has a lookup that applies only when the glyph of the other run is there:
 
 * BrahmiBefore and BrahmiAfter, the probe of the issue: a calt lookup gives Devanagari ka its alternate after Brahmi
@@ -20,8 +20,15 @@ the start of the text. Each case of the font has a lookup that applies only when
 * ReverseBacktrack: a reverse chaining lookup gives Latin c its alternate after Greek gamma.
 * CommonInRun and CommonAtBoundary: exclamation mark is Common. It is in the run of Latin d before it, where a lookup
   matches it, and in the run of Devanagari kha before it, where a lookup that needs Latin e after it does not.
-* HanBeforeKana, KanaBeforeHan and HanBeforeProlongedSoundMark: Han, Hiragana and Katakana are scripts of their own,
-  so a lookup does not match across them. The prolonged sound mark U+30FC is Common and joins the Han run.
+* HanBeforeKana and KanaBeforeHan: Han, Hiragana and Katakana are one run in Japanese text (issue #204), so a kern
+  pair of Han U+6F22 and Hiragana U+3042 and a calt lookup that gives Katakana U+30A2 its alternate before Han U+5B57
+  apply. Text is Japanese when its language is Japanese, or when it has no language and its paragraph has Hiragana or
+  Katakana. In text of the Chinese language they are runs of their own, and neither lookup applies. A run of Han and
+  kana has the script Han, so the font gives it its lookups for hani: the kern pair is -100 for hani and -200 for kana.
+* HanBeforeProlongedSoundMark: the prolonged sound mark U+30FC is Common and joins the Han run.
+* ChineseParagraphBeforeKana, KanaParagraphBeforeChinese and JapaneseParagraphs: a paragraph separator U+2029 ends a
+  paragraph, and the Han of a paragraph with no kana is not Japanese, so it is a run of its own. A calt lookup gives
+  U+3042 and U+5B57 their alternates after U+6F22 and U+2029 in one run.
 * Pair, ChainedBacktrack, ChainedLookahead and ChainedInputPosition: GPOS kerns Latin f before Greek delta, moves
   Latin g after Greek epsilon and h before Greek zeta, and widens n of the input n theta.
 * MarkToBase, MarkToMark and MarkToLigature: a Cyrillic mark after a Latin base, a Latin mark, and a Latin ligature.
@@ -59,9 +66,11 @@ the start of the text. Each case of the font has a lookup that applies only when
 
 Each text is shaped as the runs of a caller, and, for the cases that a script names, also in one buffer of that
 script, which shows that the lookup applies. Each row holds the case, the text, how the text is split, and the glyph
-ID, x and y of each glyph, from left to right. The text is split into script runs (""), into script runs and runs of
-one direction ("bidi"), into runs of one orientation in vertical text ("orientation"), or not at all: in one buffer of
-the script that an ISO 15924 code names, or in one vertical buffer of Han ("ttb"). A glyph of a vertical run has x and
+ID, x and y of each glyph, from left to right. The text is split into script runs (""), into script runs of text of
+the OpenType language that a tag names ("JAN" or "ZHS"), into script runs of text of several paragraphs
+("paragraphs"), into script runs and runs of one direction ("bidi"), into runs of one orientation in vertical text
+("orientation"), or not at all: in one buffer of the script that an ISO 15924 code names, or in one vertical buffer of
+Han ("ttb"). A glyph of a vertical run has x and
 y 0. ScriptRunContextTests reads it.
 The output is deterministic for one HarfBuzz version. The reference records the version that wrote it.
 """
@@ -69,15 +78,14 @@ The output is deterministic for one HarfBuzz version. The reference records the 
 import os
 
 import uharfbuzz as hb
-from fontTools import unicodedata
 from fontTools.ttLib import TTFont
 
-from harfbuzz_reference import FONTS, build_font, load_font, write_reference
+from harfbuzz_reference import FONTS, build_font, load_font, script_runs, write_reference
 
 FILE_NAME = "ScriptRunContext.ttf"
 REFERENCE = os.path.join(FONTS, "ScriptRunContext.harfbuzz.json")
 
-# The case, its text, and the script of one buffer that shows that the lookup applies, if any. Each text is split into
+# The case, its text, and the scripts of the buffers that show that the lookup applies, if any. Each text is split into
 # script runs, which run from left to right.
 CASES = [
     ("BrahmiBefore", [0x11005, 0x0915], "Latn"),
@@ -87,7 +95,7 @@ CASES = [
     ("ReverseBacktrack", [0x03B3, 0x0063], "Latn"),
     ("CommonInRun", [0x0064, 0x0021], None),
     ("CommonAtBoundary", [0x0916, 0x0021, 0x0065], "Latn"),
-    ("HanBeforeKana", [0x6F22, 0x3042], "Hani"),
+    ("HanBeforeKana", [0x6F22, 0x3042], "Hani", "Kana"),
     ("KanaBeforeHan", [0x30A2, 0x5B57], "Hani"),
     ("HanBeforeProlongedSoundMark", [0x5B57, 0x30FC], None),
     ("Pair", [0x0066, 0x03B4], "Latn"),
@@ -103,6 +111,21 @@ CASES = [
     ("GrownInput", [0x0076, 0x0077], None),
     ("JoinerInput", [0x0071, 0x200D, 0x0072, 0x0072], None),
     ("JoinerPosition", [0x0073, 0x200D, 0x0074, 0x0074], None),
+]
+
+# The case, its text, and its OpenType language. Each text is split into script runs, which run from left to right.
+LANGUAGE_CASES = [
+    ("HanBeforeKana", [0x6F22, 0x3042], "JAN"),
+    ("HanBeforeKana", [0x6F22, 0x3042], "ZHS"),
+    ("KanaBeforeHan", [0x30A2, 0x5B57], "JAN"),
+    ("KanaBeforeHan", [0x30A2, 0x5B57], "ZHS"),
+]
+
+# The case, its text of several paragraphs, and the script of one buffer that shows that the lookup applies, if any.
+PARAGRAPH_CASES = [
+    ("ChineseParagraphBeforeKana", [0x6F22, 0x2029, 0x3042], "Hani"),
+    ("KanaParagraphBeforeChinese", [0x3042, 0x6F22, 0x2029, 0x5B57], "Hani"),
+    ("JapaneseParagraphs", [0x3042, 0x6F22, 0x2029, 0x3042], None),
 ]
 
 # The case, its text, the script of one buffer, and the runs of the text from left to right: their start, end and
@@ -196,10 +219,14 @@ feature calt {
     } COMMON;
 
     lookup CJK {
-        sub u6F22 u3042' by u3042.back;
         sub u30A2' u5B57 by u30A2.ahead;
         sub u5B57 u30FC' by u30FC.back;
     } CJK;
+
+    lookup PARAGRAPH {
+        sub u6F22 u2029 u3042' by u3042.back;
+        sub u6F22 u2029 u5B57' by u5B57.back;
+    } PARAGRAPH;
 
     lookup LIGATE_KL {
         sub u006B u006C by u006B_u006C;
@@ -264,6 +291,16 @@ feature kern {
     lookup DIRECTION_PAIR {
         pos u05D1 <0 0 0 0> u0032 <100 0 0 0>;
     } DIRECTION_PAIR;
+
+    script hani;
+    lookup JAPANESE_PAIR_HANI {
+        pos u6F22 u3042 -100;
+    } JAPANESE_PAIR_HANI;
+
+    script kana;
+    lookup JAPANESE_PAIR_KANA {
+        pos u6F22 u3042 -200;
+    } JAPANESE_PAIR_KANA;
 } kern;
 
 markClass u0483 <anchor 0 500> @TOP;
@@ -297,41 +334,24 @@ feature curs {
 
 EXTRA_GLYPHS = [
     "u0915.back", "u0915.ahead", "u0061_u03B1", "u0062.alt", "u0063.rsub", "u0064.alt", "u0021.alt",
-    "u3042.back", "u30A2.ahead", "u30FC.back", "u006B_u006C", "u006F_u0070", "u0070.alt", "u03C9.alt", "u0072.alt",
+    "u3042.back", "u5B57.back", "u30A2.ahead", "u30FC.back", "u006B_u006C", "u006F_u0070", "u0070.alt", "u03C9.alt", "u0072.alt",
     "u0076.tail", "u0077.alt", "u0076.tail.alt", "u05D0.alt", "u0033.alt", "u5B57.alt", "u0301.alt",
     "u1F468_u200D_u1F469", "u1F600.alt", "u1F469.alt",
 ]
 
 
-def itemize(text):
-    """Splits the text into script runs from left to right, as the library does. A character of no script of its own
-    joins the run before it, or the first run at the start of the text."""
-    runs = []
-    start = 0
-    script = None
-    for i, character in enumerate(text):
-        current = unicodedata.script(character)
-        if current in ("Zyyy", "Zinh", "Zzzz"):
-            continue
-        if script is not None and current != script:
-            runs.append((start, i, "ltr"))
-            start = i
-        script = current
-    runs.append((start, len(text), "ltr"))
-    return runs
-
-
 def shape(font, code_points, runs, script=None):
     """Shapes each run in a buffer of its own, with the rest of the text as context, and gives the glyph ID, x and y of
-    each glyph, in font units from the left of the line. The runs are in their order from left to right. A glyph of a
-    run from top to bottom has x and y 0 and does not move the glyphs after it."""
+    each glyph, in font units from the left of the line. The runs are in their order from left to right: their start,
+    end, direction and, when HarfBuzz is not to guess it, script. A glyph of a run from top to bottom has x and y 0 and
+    does not move the glyphs after it."""
     glyphs = []
     x = 0
-    for start, end, direction in runs:
+    for start, end, direction, *run_script in runs:
         buffer = hb.Buffer()
         buffer.add_codepoints(code_points, start, end - start)
-        if script:
-            buffer.script = script
+        if script or run_script and run_script[0]:
+            buffer.script = script or run_script[0]
         buffer.direction = direction
         buffer.guess_segment_properties()
         hb.shape(font, buffer)
@@ -344,8 +364,13 @@ def shape(font, code_points, runs, script=None):
     return glyphs
 
 
+def left_to_right_runs(string, language=None):
+    return [(start, end, "ltr", script) for start, end, script in script_runs(string, language)]
+
+
 def main():
-    code_points = sorted({c for case in CASES + BIDI_CASES + VERTICAL_CASES for c in case[1]})
+    cases = CASES + LANGUAGE_CASES + PARAGRAPH_CASES + BIDI_CASES + VERTICAL_CASES
+    code_points = sorted({c for case in cases for c in case[1]})
     path = build_font(FILE_NAME, code_points, FEATURES, extra_glyphs=EXTRA_GLYPHS)
 
     # Check that the lookups have the types that the cases test.
@@ -353,15 +378,25 @@ def main():
     # substitutions and positions.
     font = TTFont(path)
     types = [lookup.LookupType for lookup in font["GSUB"].table.LookupList.Lookup]
-    assert types == [1, 4, 1, 2, 1, 1, 6, 1, 1, 4, 5, 8, 6, 1, 6, 1, 4, 6, 5, 5, 6, 1, 1, 6, 1, 4, 6, 1], types
+    assert types == [1, 4, 1, 2, 1, 1, 6, 1, 1, 4, 5, 8, 6, 1, 6, 1, 6, 1, 4, 6, 5, 5, 6, 1, 1, 6, 1, 4, 6, 1], types
     types = [lookup.LookupType for lookup in font["GPOS"].table.LookupList.Lookup]
-    assert types == [1, 1, 2, 8, 1, 8, 8, 2, 4, 5, 6, 3], types
+    assert types == [1, 1, 2, 8, 1, 8, 8, 2, 2, 2, 4, 5, 6, 3], types
 
     font = load_font(path)
     rows = []
-    for case, text, script in CASES:
+    for case, text, *scripts in CASES:
         string = "".join(map(chr, text))
-        rows.append([case, string, "", shape(font, text, itemize(string))])
+        rows.append([case, string, "", shape(font, text, left_to_right_runs(string))])
+        for script in filter(None, scripts):
+            rows.append([case, string, script, shape(font, text, [(0, len(text), "ltr")], script)])
+
+    for case, text, language in LANGUAGE_CASES:
+        string = "".join(map(chr, text))
+        rows.append([case, string, language, shape(font, text, left_to_right_runs(string, language))])
+
+    for case, text, script in PARAGRAPH_CASES:
+        string = "".join(map(chr, text))
+        rows.append([case, string, "paragraphs", shape(font, text, left_to_right_runs(string))])
         if script:
             rows.append([case, string, script, shape(font, text, [(0, len(text), "ltr")], script)])
 

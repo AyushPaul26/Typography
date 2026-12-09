@@ -79,8 +79,10 @@ internal static class LookupType3SubTable
             GlyphPositioningCollection collection,
             LookupFeatures features,
             int index,
-            int count)
+            int count,
+            out int next)
         {
+            next = index + 1;
             if (count <= 1)
             {
                 return false;
@@ -146,7 +148,7 @@ internal static class LookupType3SubTable
             if (horizontal)
             {
                 // Horizontal
-                if (exitGlyph.Direction == TextDirection.LeftToRight)
+                if (exitGlyph.ShapingDirection == TextDirection.LeftToRight)
                 {
                     exitGlyph.Bounds.Width = exitXY.XCoordinate + exitGlyph.Bounds.X;
 

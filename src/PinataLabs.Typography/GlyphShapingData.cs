@@ -58,6 +58,8 @@ internal class GlyphShapingData
         this.IsUnhiddenJoiner = data.IsUnhiddenJoiner;
         this.HasVerticalForm = data.HasVerticalForm;
         this.IsInUprightRun = data.IsInUprightRun;
+        this.IsShapedInReverse = data.IsShapedInReverse;
+        this.RunScript = data.RunScript;
         this.SubstitutionFailed = data.SubstitutionFailed;
         this.SpaceFallback = data.SpaceFallback;
         this.JamoFeature = data.JamoFeature;
@@ -204,9 +206,10 @@ internal class GlyphShapingData
     public bool IsLigated { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets the ligature component index of the glyph.
+    /// Gets or sets the ligature component index of the glyph. HarfBuzz keeps the component in four bits
+    /// (_hb_glyph_info_set_lig_props_for_mark), so the glyph keeps the low four bits, and component 16 becomes 0.
     /// </summary>
-    public int LigatureComponent { get; set; } = -1;
+    public int LigatureComponent { get; set => field = value < 0 ? value : value & 0x0F; } = -1;
 
     /// <summary>
     /// Gets or sets the number of components of the ligature that formed the glyph, as HarfBuzz counts them, which need
@@ -286,11 +289,30 @@ internal class GlyphShapingData
     public bool IsInUprightRun { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether the glyph is in a right-to-left run of a vertical line, which the layout puts
-    /// from the bottom of the column to its top. HarfBuzz shapes such a run top to bottom with its clusters in reverse
-    /// (<c>hb_ensure_native_direction</c>), so GSUB and GPOS see the last cluster of the text first.
+    /// Gets or sets the script of the script run that the glyph had in the text, for a run of a script of its own.
+    /// <see cref="Tables.AdvancedTypographic.Shapers.GlyphNormalizer"/> gives it before it sorts the marks of the run, so a
+    /// mark of no script of its own that the sort puts first stays in the run, as in HarfBuzz, whose caller splits the
+    /// text into runs before HarfBuzz sorts the marks.
     /// </summary>
-    public bool IsShapedInReverse => this.IsInUprightRun && this.Direction == TextDirection.RightToLeft;
+    public ScriptClass? RunScript { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the run of the glyph is shaped with its clusters in reverse, as HarfBuzz
+    /// shapes a horizontal buffer against the direction of its script (<c>hb_ensure_native_direction</c>), so that GSUB
+    /// and GPOS see the last cluster of the text first. GSUB sets it for each run. An upright run of a vertical line never
+    /// is: it reads from top to bottom in the order of its characters and is shaped as a HarfBuzz top-to-bottom buffer.
+    /// </summary>
+    public bool IsShapedInReverse { get; set; }
+
+    /// <summary>
+    /// Gets the direction that the run of the glyph is shaped in: the opposite of <see cref="Direction"/> for a run that is
+    /// shaped in reverse, as HarfBuzz turns the direction of such a buffer for GSUB and GPOS. The features that depend on
+    /// the direction, and the mirrored characters, follow <see cref="Direction"/>.
+    /// </summary>
+    public TextDirection ShapingDirection
+        => !this.IsShapedInReverse ? this.Direction
+            : this.Direction == TextDirection.LeftToRight ? TextDirection.RightToLeft
+            : TextDirection.LeftToRight;
 
     /// <summary>
     /// Gets or sets a value indicating whether a nested GSUB lookup of the glyph's script run would have gone past
