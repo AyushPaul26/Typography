@@ -959,6 +959,63 @@ public class TextLayoutTests
     }
 
     [Test]
+    public async Task TextJustification_InterCharacter_PreservesArabicJoins()
+    {
+        const string words = "\u0628\u0628 \u0628\u0628";
+        string text = $"{words}\n{words}";
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft };
+        options.WrappingLength = TextMeasurer.MeasureAdvance(words, options).Width + 24;
+
+        GlyphLayout[] normal = GetLines(text, options)[0].Where(glyph => !CodePoint.IsNewLine(glyph.CodePoint)).ToArray();
+        options.TextJustification = TextJustification.InterCharacter;
+        GlyphLayout[] justified = GetLines(text, options)[0].Where(glyph => !CodePoint.IsNewLine(glyph.CodePoint)).ToArray();
+
+        await Assert.That(Visual([normal])).IsEqualTo(words);
+        await Assert.That(Visual([justified])).IsEqualTo(words);
+
+        // The visual advance after each word's left-hand letter stays unchanged.
+        await Assert.That(justified[0].AdvanceX).IsEqualTo(normal[0].AdvanceX);
+        await Assert.That(justified[3].AdvanceX).IsEqualTo(normal[3].AdvanceX);
+        await Assert.That(justified[2].AdvanceX).IsGreaterThan(normal[2].AdvanceX);
+        await Assert.That(Math.Round(justified.Sum(glyph => glyph.AdvanceX) * options.Dpi, 3)).IsEqualTo(Math.Round(options.WrappingLength, 3));
+    }
+
+    [Test]
+    [Arguments("\u0628\u0650\u0628")]
+    [Arguments("\u0628\u0628\u0650")]
+    [Arguments("\u0628\u200D\u0628")]
+    public async Task TextJustification_InterCharacter_DoesNotStretchAnEntirelyJoinedWord(string word)
+    {
+        string text = $"{word}\n{word}";
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft };
+        options.WrappingLength = TextMeasurer.MeasureAdvance(word, options).Width + 24;
+
+        GlyphLayout[] normal = GetLines(text, options)[0];
+        options.TextJustification = TextJustification.InterCharacter;
+        GlyphLayout[] justified = GetLines(text, options)[0];
+
+        await Assert.That(justified.Select(glyph => glyph.AdvanceX).SequenceEqual(normal.Select(glyph => glyph.AdvanceX))).IsTrue();
+    }
+
+    [Test]
+    [Arguments("\u0627\u0628")]
+    [Arguments("\u0628\u200C\u0628")]
+    public async Task TextJustification_InterCharacter_CanStretchAnUnjoinedBoundary(string word)
+    {
+        string text = $"{word}\n{word}";
+        Font font = new FontCollection().Add(TestFonts.ArabicFontFile).CreateFont(24);
+        TextOptions options = new(font) { TextDirection = TextDirection.RightToLeft };
+        options.WrappingLength = TextMeasurer.MeasureAdvance(word, options).Width + 24;
+        options.TextJustification = TextJustification.InterCharacter;
+
+        GlyphLayout[] justified = GetLines(text, options)[0];
+
+        await Assert.That(Math.Round(justified.Sum(glyph => glyph.AdvanceX) * options.Dpi, 3)).IsEqualTo(Math.Round(options.WrappingLength, 3));
+    }
+
+    [Test]
     [Arguments(TextDirection.LeftToRight)]
     [Arguments(TextDirection.RightToLeft)]
     public async Task TextJustification_InterWord_Horizontal(TextDirection direction)

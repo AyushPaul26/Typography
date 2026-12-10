@@ -31,6 +31,10 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Inter-character justification leaves joined letters connected in horizontal cursive text (#258).
+
 ## [1.0.1] - 2026-12-10
 
 ### Added

@@ -1202,7 +1202,11 @@ internal static class TextLayout
             }
         }
 
-        return new TextBox(options, textLines);
+        int[]? joiningRuns = shouldWrap && isHorizontalLayout && textLines.Count > 1
+            && options.TextJustification == TextJustification.InterCharacter
+            ? GetJoiningRuns(text, bidiLevels.Levels.Length)
+            : null;
+        return new TextBox(options, textLines, joiningRuns);
 
         static void AddLineBreak(List<LineBreak> lineBreaks, LineBreak lineBreak)
         {
@@ -1215,6 +1219,44 @@ internal static class TextLayout
                 lineBreaks.Add(lineBreak);
             }
         }
+    }
+
+    // Group codepoints in logical order, so marks and glyphs consumed by shaping do not change which letters join.
+    // Offsets follow each glyph into visual order. A non-zero run ID identifies a connected sequence.
+    private static int[]? GetJoiningRuns(ReadOnlySpan<char> text, int codePointCount)
+    {
+        int[]? runs = null;
+        int previous = -1;
+        ArabicJoiningType previousType = ArabicJoiningType.NonJoining;
+        int offset = -1;
+        foreach (CodePoint codePoint in text.EnumerateCodePoints())
+        {
+            offset++;
+            ArabicJoiningType type = CodePoint.GetArabicJoiningClass(codePoint).JoiningType;
+            if (type == ArabicJoiningType.Transparent)
+            {
+                // Keep marks after the final letter in the run with that letter as well.
+                if (runs is not null)
+                {
+                    runs[offset] = runs[previous];
+                }
+
+                continue;
+            }
+
+            if (previousType is ArabicJoiningType.LeftJoining or ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing
+                && type is ArabicJoiningType.RightJoining or ArabicJoiningType.DualJoining or ArabicJoiningType.JoinCausing)
+            {
+                runs ??= new int[codePointCount];
+                int run = runs[previous] == 0 ? previous + 1 : runs[previous];
+                runs.AsSpan(previous, offset - previous + 1).Fill(run);
+            }
+
+            previous = offset;
+            previousType = type;
+        }
+
+        return runs;
     }
 
     /// <summary>
@@ -1234,12 +1276,12 @@ internal static class TextLayout
 
     internal sealed class TextBox
     {
-        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines)
+        public TextBox(TextOptions options, IReadOnlyList<TextLine> textLines, int[]? joiningRuns)
         {
             this.TextLines = textLines;
             for (int i = 0; i < this.TextLines.Count - 1; i++)
             {
-                this.TextLines[i].Justify(options);
+                this.TextLines[i].Justify(options, joiningRuns);
             }
         }
 
@@ -1418,7 +1460,7 @@ internal static class TextLayout
             return result;
         }
 
-        public void Justify(TextOptions options)
+        public void Justify(TextOptions options, int[]? joiningRuns)
         {
             if (options.WrappingLength == -1F || options.TextJustification == TextJustification.None)
             {
@@ -1458,7 +1500,7 @@ internal static class TextLayout
             int count = 0;
             for (int i = 0; i < last; i++)
             {
-                if (TakesPadding(this.data[i], contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, interWord, joiningRuns))
                 {
                     count++;
                 }
@@ -1473,7 +1515,7 @@ internal static class TextLayout
             for (int i = 0; i < last; i++)
             {
                 GlyphLayoutData glyph = this.data[i];
-                if (TakesPadding(glyph, contentEnd, interWord))
+                if (this.TakesPadding(i, contentEnd, interWord, joiningRuns))
                 {
                     glyph.ScaledAdvance += padding;
                     this.data[i] = glyph;
@@ -1483,21 +1525,29 @@ internal static class TextLayout
 
         /// <summary>
         /// Gets a value indicating whether justification pads the glyph: whitespace before the end of the content of the
-        /// line, or with <see cref="TextJustification.InterCharacter"/> any glyph but a ZWJ or ZWNJ.
+        /// line, or with <see cref="TextJustification.InterCharacter"/> a glyph not joined to the next glyph.
         /// </summary>
-        /// <param name="glyph">The glyph.</param>
+        /// <param name="index">The visual index of the glyph.</param>
         /// <param name="contentEnd">The offset of the last codepoint of the line that is not whitespace.</param>
         /// <param name="interWord">Whether only whitespace takes padding.</param>
+        /// <param name="joiningRuns">The joining run of each codepoint in logical order.</param>
         /// <returns><see langword="true"/> if the glyph takes padding.</returns>
-        private static bool TakesPadding(GlyphLayoutData glyph, int contentEnd, bool interWord)
+        private bool TakesPadding(int index, int contentEnd, bool interWord, int[]? joiningRuns)
         {
+            GlyphLayoutData glyph = this.data[index];
             CodePoint codePoint = glyph.CodePoint;
             if (CodePoint.IsWhiteSpace(codePoint))
             {
                 return glyph.Offset < contentEnd;
             }
 
-            return !interWord && !CodePoint.IsZeroWidthJoiner(codePoint) && !CodePoint.IsZeroWidthNonJoiner(codePoint);
+            if (interWord || CodePoint.IsZeroWidthJoiner(codePoint) || CodePoint.IsZeroWidthNonJoiner(codePoint))
+            {
+                return false;
+            }
+
+            int run = joiningRuns?[glyph.Offset] ?? 0;
+            return run == 0 || run != joiningRuns![this.data[index + 1].Offset];
         }
 
         /// <summary>
