@@ -25,6 +25,8 @@ that rule, so a reference that shapes text of several scripts must use it:
   script `Hani`, which gives the OpenType script `hani`. `script_runs` gives that script with the run, and a
   reference sets it on the buffer. A run of Hiragana and Katakana has the OpenType script `kana`, which HarfBuzz
   guesses.
+  `HanAndKana` in the Unicode package joins the scripts for the shaper and for `TextItemizer`, which itemizes each
+  paragraph on its own and so needs no paragraph scan.
 
 When the library rule changes, change `script_runs` in the same way and write the references that use it again:
 `generate_normalization_reference.py` and `generate_script_run_context_reference.py`.
@@ -880,9 +882,20 @@ layers to A, V and the acute, and none to b. GPOS kerns A and V, and b and A, an
 HarfBuzz shapes the glyphs, not their layers, so the reference holds the layer glyph IDs of each color glyph and the
 glyph ID and the place of each glyph that HarfBuzz gives.
 
-`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph.
+For issue #247, each layer is 900 units wide and 1400 units high and has a top side bearing of 1200, where each glyph is
+600 wide and 1000 high and has a top side bearing of 800. HarfBuzz advances a color glyph by the hmtx or vmtx advance
+of the glyph and puts it at the vertical origin of the glyph, so a layer that took its own metrics would stand apart from
+its glyph. Each text is shaped in horizontal text ("ltr") and in vertical text ("ttb"). A "ttb" row gives the horizontal
+origin of each glyph from the middle of the column at its top, with y up.
 
-To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz, and run this from the
+U+4E00 has no outline, as the base glyph of many emoji fonts has none, and its two layers have boxes. The font has vmtx
+and no VORG. HarfBuzz gives the color glyph the box of its layers as its extents, but it takes the vertical origin from
+the outline of the glyph itself. The origin is therefore the top side bearing above 0, not above the top of a layer.
+
+`ColrPositioningTests` checks that the library puts each layer where HarfBuzz puts its glyph, in horizontal text and in
+upright vertical text.
+
+To write the font and the reference again, install fontTools 4.68 or later and uharfbuzz 0.57.0, and run this from the
 repository root:
 
 ```
