@@ -173,6 +173,7 @@ PinataLabs.Typography.Unicode.BidiPairedBracketType.None = 0 -> PinataLabs.Typog
 PinataLabs.Typography.Unicode.BidiPairedBracketType.Open = 1 -> PinataLabs.Typography.Unicode.BidiPairedBracketType
 PinataLabs.Typography.Unicode.BidiParagraph
 PinataLabs.Typography.Unicode.BidiParagraph.GetVisualRuns(int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.BidiLevelRun[]!
+PinataLabs.Typography.Unicode.BidiParagraph.IsRemovedByX9(int index) -> bool
 PinataLabs.Typography.Unicode.BidiParagraph.Length.get -> int
 PinataLabs.Typography.Unicode.BidiParagraph.Levels.get -> System.ReadOnlySpan<byte>
 PinataLabs.Typography.Unicode.BidiParagraph.ParagraphLevel.get -> byte
@@ -564,6 +565,7 @@ static PinataLabs.Typography.Unicode.AdobeGlyphList.TryGetUnicode(System.ReadOnl
 static PinataLabs.Typography.Unicode.AdobeGlyphList.TryGetZapfDingbatsUnicode(System.ReadOnlySpan<char> glyphName, out string! text) -> bool
 static PinataLabs.Typography.Unicode.BidiLevelRun.operator !=(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
 static PinataLabs.Typography.Unicode.BidiLevelRun.operator ==(PinataLabs.Typography.Unicode.BidiLevelRun left, PinataLabs.Typography.Unicode.BidiLevelRun right) -> bool
+static PinataLabs.Typography.Unicode.BidiParagraph.GetTextDirection(System.ReadOnlySpan<char> text) -> PinataLabs.Typography.Unicode.BidiParagraphDirection
 static PinataLabs.Typography.Unicode.BidiParagraph.Resolve(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph!
 static PinataLabs.Typography.Unicode.BidiParagraph.ResolveAll(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.BidiParagraph![]!
 static PinataLabs.Typography.Unicode.CodePoint.GetBidiClass(PinataLabs.Typography.Unicode.CodePoint codePoint) -> PinataLabs.Typography.Unicode.BidiClass
@@ -622,5 +624,7 @@ static PinataLabs.Typography.Unicode.MemoryExtensions.GetGraphemeCount(this Syst
 static PinataLabs.Typography.Unicode.MemoryExtensions.GetGraphemeCount(this string! text) -> int
 static PinataLabs.Typography.Unicode.ScriptClassExtensions.GetIso15924Code(this PinataLabs.Typography.Unicode.ScriptClass script) -> string!
 static PinataLabs.Typography.Unicode.TextItemizer.Itemize(PinataLabs.Typography.Unicode.BidiParagraph! paragraph, int lineStart, int lineLength) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(PinataLabs.Typography.Unicode.BidiParagraph! paragraph, int lineStart, int lineLength, string? language) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
 static PinataLabs.Typography.Unicode.TextItemizer.Itemize(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
+static PinataLabs.Typography.Unicode.TextItemizer.Itemize(System.ReadOnlySpan<char> text, PinataLabs.Typography.Unicode.BidiParagraphDirection direction, string? language) -> PinataLabs.Typography.Unicode.ItemizedRun[]!
 static PinataLabs.Typography.Unicode.UnicodeInfo.Version.get -> string!

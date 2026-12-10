@@ -31,6 +31,8 @@ Unicode conformance suites to that version.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
 ### Added
 
 - **`TextItemizer.Itemize(..., string? language)`.** Two overloads take the BCP 47 language of the text. Han, Hiragana
